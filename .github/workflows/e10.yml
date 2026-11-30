@@ -1,0 +1,28 @@
+name: E10 pilot boundary
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  boundary:
+    name: E10 trusted observer
+    if: github.repository == 'alexvinidiktov/ci-pilot' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Fetch reviewed recipe by exact workflow SHA
+        shell: bash
+        run: |
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init --quiet --template= "$RUNNER_TEMP/e10-recipe"
+          git -C "$RUNNER_TEMP/e10-recipe" fetch --quiet --no-tags --depth=1 \
+            https://github.com/alexvinidiktov/ci-pilot.git "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/e10-recipe" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/e10-recipe" rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
+      - name: Run synthetic candidates and record trusted outcome
+        shell: bash
+        run: |
+          docker --context default pull 'docker.io/library/python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016'
+          python3 -I "$RUNNER_TEMP/e10-recipe/e10/run_actions.py"
