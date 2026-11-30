@@ -1,0 +1,37 @@
+name: E10 to E7 pilot
+run-name: E10-E7 ${{ inputs.transaction }} ${{ inputs.candidate }}
+on:
+  workflow_dispatch:
+    inputs:
+      transaction:
+        required: true
+        type: string
+      candidate:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  observer:
+    name: E10-E7 trusted observer
+    if: github.repository == 'alexvinidiktov/ci-pilot' && github.ref == 'refs/heads/main' && github.actor == 'vocabilis-integrator-pilot[bot]' && github.triggering_actor == 'vocabilis-integrator-pilot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Fetch reviewed E10-E7 recipe
+        shell: bash
+        run: |
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init --quiet --template= "$RUNNER_TEMP/e10-e7"
+          git -C "$RUNNER_TEMP/e10-e7" fetch --quiet --no-tags --depth=1 \
+            https://github.com/alexvinidiktov/ci-pilot.git "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/e10-e7" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/e10-e7" rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
+      - name: Verify isolated exact candidate
+        shell: bash
+        env:
+          PILOT_TRANSACTION: ${{ inputs.transaction }}
+          PILOT_CANDIDATE: ${{ inputs.candidate }}
+        run: python3 -I "$RUNNER_TEMP/e10-e7/e10-e7/observe.py"
